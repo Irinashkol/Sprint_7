@@ -5,32 +5,24 @@ from helpers import generate_courier_payload
 
 class TestCourierLogin:
     @allure.title("Успешная авторизация курьера при передаче всех обязательных полей: код 200 и возврат id")
-    def test_courier_login_success(self):
-        payload = generate_courier_payload()
-        ScootersApiClient.create_courier(payload)
-
+    def test_courier_login_success(self, courier_data):
         with allure.step("Отправка запроса на авторизацию с валидными login и password"):
             response = ScootersApiClient.login_courier(
-                login=payload["login"],
-                password=payload["password"]
+                login=courier_data["login"],
+                password=courier_data["password"]
             )
+
         with allure.step("Проверка статус-кода 200 и наличия id в ответе"):
             assert response.status_code == 200
             assert "id" in response.json()
             assert isinstance(response.json()["id"], int)
 
-        with allure.step("Очистка: удаление созданного курьера"):
-            ScootersApiClient.delete_courier(response.json()["id"])
-
     @allure.title("Ошибка при авторизации с неправильным логином или паролем")
     @pytest.mark.parametrize("wrong_field", ["login", "password"])
-    def test_courier_login_with_wrong_credentials(self, wrong_field):
-        payload = generate_courier_payload()
-        ScootersApiClient.create_courier(payload)
-
+    def test_courier_login_with_wrong_credentials(self, courier_data, wrong_field):
         login_data = {
-            "login": payload["login"],
-            "password": payload["password"]
+            "login": courier_data["login"],
+            "password": courier_data["password"]
         }
         login_data[wrong_field] = f"wrong_{login_data[wrong_field]}"
 
@@ -43,13 +35,6 @@ class TestCourierLogin:
         with allure.step("Проверка статус-кода 404 и сообщения об ошибке"):
             assert response.status_code == 404
             assert response.json()["message"] == "Учетная запись не найдена"
-
-        with allure.step("Очистка: авторизация валидными данными и удаление курьера"):
-            valid_response = ScootersApiClient.login_courier(
-                login=payload["login"],
-                password=payload["password"]
-            )
-            ScootersApiClient.delete_courier(valid_response.json()["id"])
 
     @allure.title("Ошибка при авторизации без обязательного поля")
     @pytest.mark.parametrize("missing_field", ["login", "password"])
@@ -80,6 +65,7 @@ class TestCourierLogin:
                 login=payload["login"],
                 password=payload["password"]
             )
+
         with allure.step("Проверка статус-кода 404 и сообщения об ошибке"):
             assert response.status_code == 404
             assert response.json()["message"] == "Учетная запись не найдена"
